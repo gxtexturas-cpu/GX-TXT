@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title> GX TEXTURAS | V1 </title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+
+    <style>
+        :root { --neon: #00f2ff; --bg: #05050a; --shadow: rgba(0, 242, 255, 0.5); }
+        
+        /* CORRECCIÓN 1: Permitir scroll en el cuerpo de la página */
+        body, html { 
+            margin: 0; padding: 0; 
+            min-height: 100vh; width: 100%; 
+            background: var(--bg); color: white; 
+            font-family: 'Orbitron', sans-serif; 
+            overflow-x: hidden;
+            overflow-y: auto; 
+        }
+        
+        #particles-js { position: fixed; inset: 0; z-index: 1; background-color: var(--bg); pointer-events: none; }
+        
+        /* CORRECCIÓN 2: Ajustar el wrapper para que crezca con el contenido */
+        .content-wrapper { 
+            position: relative; 
+            z-index: 10; 
+            min-height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+        }
+
+        /* VENTANA DE SUSCRIPCIÓN */
+        #sub-modal {
+            position: fixed; inset: 0; z-index: 20000; 
+            background: rgba(0,0,0,0.95); display: flex; 
+            flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 20px; backdrop-filter: blur(10px);
+        }
+
+        header { padding: 30px 10px; text-align: center; }
+        .logo-box { 
+            width: 85px; height: 85px; margin: 0 auto; 
+            border: 2px solid var(--neon); border-radius: 50%; 
+            box-shadow: 0 0 15px var(--neon); overflow: hidden; 
+            cursor: pointer; display: flex; align-items: center; justify-content: center; background: #000; 
+        }
+        .logo-box img { width: 100%; height: 100%; object-fit: cover; }
+        .title-xit { margin-top: 15px; font-family: 'Press Start 2P'; font-size: 12px; color: #fff; text-shadow: 0 0 10px var(--neon); }
+
+        .tabs { display: flex; padding: 10px 20px; gap: 10px; }
+        .t-btn { 
+            flex: 1; padding: 15px; border: 1px solid #333; 
+            background: rgba(255, 255, 255, 0.05); color: #666; 
+            font-size: 9px; font-weight: 900;
+            clip-path: polygon(10% 0, 100% 0, 90% 100%, 0% 100%);
+            transition: 0.3s; cursor: pointer; backdrop-filter: blur(5px);
+        }
+        .t-btn.active { border-color: var(--neon); color: #fff; box-shadow: 0 0 15px var(--shadow); background: rgba(0, 242, 255, 0.1); }
+
+        /* CORRECCIÓN 3: Quitar el scroll interno del feed para usar el scroll global */
+        #feed { 
+            padding: 20px; 
+            display: grid; 
+            grid-template-columns: 1fr; 
+            gap: 20px; 
+            padding-bottom: 50px;
+        }
+        
+        .card-mini { 
+            background: rgba(0, 0, 0, 0.8); border-radius: 15px; border: 2px solid var(--neon); 
+            overflow: hidden; position: relative; height: 190px; transition: 0.3s;
+        }
+        .card-mini img { width: 100%; height: 100%; object-fit: cover; opacity: 0.8; }
+        .card-mini span { 
+            position: absolute; bottom: 0; width: 100%; background: var(--neon); color: #000; 
+            font-size: 9px; text-align: center; padding: 12px 0; font-family: 'Press Start 2P'; 
+        }
+
+        #pass-modal, #admin, #activation-screen { 
+            position: fixed; inset: 0; z-index: 10000; display: none; 
+            background: rgba(0,0,0,0.96); backdrop-filter: blur(15px); 
+            flex-direction: column; padding: 30px; overflow-y: auto; 
+        }
+        
+        .btn-go { background: var(--neon); color: #000; font-weight: 900; padding: 18px; border: none; border-radius: 8px; width: 100%; cursor: pointer; font-family: 'Orbitron'; }
+        .cloud-input { width: 100%; background: #111; border: 1px solid #333; color: var(--neon); padding: 15px; margin-bottom: 12px; border-radius: 8px; outline: none; box-sizing: border-box; }
+        
+        .act-img { width: 100%; border-radius: 15px; border: 2px solid var(--neon); box-shadow: 0 0 20px var(--neon); margin-bottom: 20px; }
+        .admin-item { 
+            display: flex; justify-content: space-between; align-items: center; 
+            background: rgba(255,255,255,0.05); padding: 10px; border-radius: 5px; margin-bottom: 8px;
+        }
+        .btn-del { background: #ff4444; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 9px; }
+    </style>
+</head>
+<body>
+
+    <div id="particles-js"></div>
+    <audio id="bg-music" loop></audio>
+
+    <div id="sub-modal">
+        <h2 style="font-family:'Press Start 2P'; color:var(--neon); font-size:14px; margin-bottom:20px;">¡ALTO AHÍ!</h2>
+        <p style="font-size:10px; margin-bottom:30px; line-height:1.6;">Para usar GX TEXTURAS debes apoyar al creador.<br>Suscríbete para desbloquear el sistema.</p>
+        <button class="btn-go" onclick="subscribe()">SUSCRIBIRSE Y ENTRAR</button>
+    </div>
+
+    <div class="content-wrapper">
+        <div id="pass-modal" style="align-items: center; justify-content: center;">
+            <p style="font-family:'Press Start 2P'; color:var(--neon); font-size:10px;">PASSWORD REQUERIDA</p>
+            <input type="password" id="input-key" style="background:transparent; border:none; border-bottom:2px solid var(--neon); color:white; width:80%; text-align:center; font-size:25px; outline:none; margin:30px 0;">
+            <button class="btn-go" onclick="checkPass()">ENTRAR AL SISTEMA</button>
+        </div>
+
+        <div id="activation-screen">
+            <button onclick="closeAct()" style="background:var(--neon); border:none; color:black; padding:10px; font-family:'Press Start 2P'; font-size:8px; border-radius:5px; margin-bottom:20px; font-weight:bold;">← VOLVER</button>
+            <div id="act-content"></div>
+        </div>
+
+        <header>
+            <div class="logo-box" onclick="showPass()">
+                <div id="logo-place"><span>G</span></div>
+            </div>
+            <div class="title-xit"> GX TEXTURAS V1 </div>
+        </header>
+
+        <div class="tabs">
+            <button id="tn" class="t-btn active" onclick="setTab('normal')">FF NORMAL</button>
+            <button id="tm" class="t-btn" onclick="setTab('max')">FF MAX</button>
+        </div>
+
+        <div id="feed"></div>
+
+        <div id="admin">
+            <h2 style="font-family:'Press Start 2P'; color:var(--neon); text-align:center; font-size:10px;">CONTROL PANEL</h2>
+            
+            <div style="background:rgba(0,242,255,0.05); padding:15px; border-radius:10px; border:1px solid var(--neon); margin-bottom:20px;">
+                <span style="font-size:8px; color:var(--neon); font-family:'Press Start 2P'; display:block; margin-bottom:10px;">GESTIÓN DE AUDIO</span>
+                <button class="btn-go" style="background:#222; color:white; padding:12px; font-size:10px;" onclick="document.getElementById('f-audio').click()">SUBIR MÚSICA (MP3)</button>
+                <input type="file" id="f-audio" hidden accept="audio/*" onchange="upFile(this, 'audio')">
+                <button class="btn-go" style="margin-top:10px; background:#ff4444; color:white; padding:8px; font-size:8px;" onclick="deleteAudio()">QUITAR MÚSICA</button>
+            </div>
+
+            <div style="background:rgba(0,242,255,0.05); padding:15px; border-radius:10px; border:1px solid var(--neon); margin-bottom:20px;">
+                <span id="ai-log" style="font-size:7px; color:var(--neon); font-family:'Press Start 2P'; display:block; margin-bottom:10px;">IA CORE ONLINE</span>
+                <input type="text" id="ai-command" class="cloud-input" placeholder="Ej: partículas rápidas y muchas">
+                <button class="btn-go" style="padding:10px; font-size:10px; height:auto;" onclick="askAI()">ORDENAR A LA IA</button>
+            </div>
+
+            <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:10px; margin-bottom:20px; border:1px solid #333;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                    <span style="font-size:10px;">TEMA NEÓN:</span>
+                    <input type="color" id="p-color" onchange="updateMainColor(this.value)" style="height:35px; width:60px; background:none; border:none;">
+                </div>
+                <button class="btn-go" style="background:#222; color:white; padding:12px; font-size:10px;" onclick="document.getElementById('f-logo').click()">CAMBIAR LOGO</button>
+                <input type="file" id="f-logo" hidden accept="image/*" onchange="upFile(this, 'logo')">
+            </div>
+
+            <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:10px; margin-bottom:20px;">
+                <input type="text" id="a-name" class="cloud-input" placeholder="Nombre de Skin">
+                <input type="text" id="a-path" class="cloud-input" placeholder="Ruta de Inyección">
+                <input type="text" id="a-real" class="cloud-input" placeholder="Nombre del Archivo">
+                <input type="text" id="a-link" class="cloud-input" placeholder="Link Mediafire">
+                <select id="a-type" class="cloud-input">
+                    <option value="normal">FF NORMAL</option>
+                    <option value="max">FF MAX</option>
+                </select>
+                <button id="btn-foto" class="btn-go" style="background:#444; color:white;" onclick="document.getElementById('f-th').click()">SUBIR BANNER</button>
+                <input type="file" id="f-th" hidden accept="image/*" onchange="upFile(this, 'th')">
+                <button class="btn-go" style="margin-top:15px;" onclick="save()">GUARDAR TODO</button>
+            </div>
+
+            <p style="font-size: 9px; color: var(--neon); font-family: 'Press Start 2P';">LISTADO:</p>
+            <div id="admin-items-list"></div>
+            <button onclick="document.getElementById('admin').style.display='none'" style="color:red; background:none; border:none; width:100%; margin-top:20px; font-size:11px;">[ CERRAR ]</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+          apiKey: "AIzaSyBvm4hvPTSeAdwRFR8rHNahugh5bZsRa5e",
+          authDomain: "sitio-web-6b672.firebaseapp.com",
+          databaseURL: "https://sitio-web-6b672-default-rtdb.firebaseio.com",
+          projectId: "sitio-web-6b672",
+          storageBucket: "sitio-web-6b672.firebasestorage.app",
+          appId: "1:118492561412:web:5dd45d3847bdac84acf551"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentTab = 'normal', tempTh = "";
+        let aiConfig = { count: 80, speed: 2, size: 1.2, shape: 'circle' };
+
+        function subscribe() {
+            window.open("https://youtube.com/@gael_xits?si=9PbwBCbHlKdZE9wK", "_blank");
+            document.getElementById('sub-modal').style.display = 'none';
+            const audio = document.getElementById('bg-music');
+            if(audio.src) audio.play();
+        }
+
+        function askAI() {
+            const cmd = document.getElementById('ai-command').value.toLowerCase();
+            const log = document.getElementById('ai-log');
+            if(cmd.includes("muchas")) aiConfig.count = 200;
+            if(cmd.includes("pocas")) aiConfig.count = 30;
+            if(cmd.includes("rapido")) aiConfig.speed = 8;
+            if(cmd.includes("lento")) aiConfig.speed = 0.6;
+            if(cmd.includes("grandes")) aiConfig.size = 5;
+            if(cmd.includes("chicas")) aiConfig.size = 1;
+            if(cmd.includes("cuadrado")) aiConfig.shape = 'edge';
+            if(cmd.includes("triangulo")) aiConfig.shape = 'triangle';
+
+            db.ref('gael_cloud/config/ai_particles').set(aiConfig).then(() => {
+                log.innerText = "IA: CONFIGURACIÓN APLICADA";
+                log.style.color = "#00ff00";
+                setTimeout(() => { log.innerText = "IA CORE ONLINE"; log.style.color = "var(--neon)"; }, 2000);
+            });
+        }
+
+        function initParticles(color, config = aiConfig) {
+            particlesJS("particles-js", {
+                "particles": {
+                    "number": { "value": config.count || 100 },
+                    "color": { "value": color },
+                    "shape": { "type": config.shape || "circle" },
+                    "size": { "value": config.size || 1.2 },
+                    "line_linked": { "enable": true, "color": color, "opacity": 0.1 },
+                    "move": { "enable": true, "speed": config.speed || 1.5 }
+                }
+            });
+        }
+
+        function setTab(t) { 
+            currentTab = t; 
+            document.getElementById('tn').className = t==='normal'?'t-btn active':'t-btn'; 
+            document.getElementById('tm').className = t==='max'?'t-btn active':'t-btn'; 
+            renderFeed();
+        }
+
+        function renderFeed() {
+            db.ref('gael_cloud/items').once('value', s => {
+                const feed = document.getElementById('feed');
+                feed.innerHTML = '';
+                const data = s.val();
+                if(data) {
+                    Object.keys(data).reverse().forEach(k => {
+                        const i = data[k];
+                        if(i.type === currentTab) {
+                            feed.innerHTML += `<div class="card-mini" onclick="openAct('${k}')"><img src="${i.thumb}"><span>${i.name}</span></div>`;
+                        }
+                    });
+                }
+            });
+        }
+
+        function showPass() { document.getElementById('pass-modal').style.display = 'flex'; }
+        
+        function checkPass() {
+            if(document.getElementById('input-key').value === "XITERS") {
+                document.getElementById('pass-modal').style.display = 'none';
+                document.getElementById('admin').style.display = 'flex';
+                loadAdminList();
+            } else { alert("ACCESO DENEGADO"); }
+        }
+
+        function updateMainColor(val) { db.ref('gael_cloud/config/themeColor').set(val); }
+
+        db.ref('gael_cloud').on('value', s => {
+            const data = s.val() || {};
+            const color = data.config?.themeColor || "#00f2ff";
+            const pConfig = data.config?.ai_particles || aiConfig;
+            
+            document.documentElement.style.setProperty('--neon', color);
+            initParticles(color, pConfig);
+            
+            if(data.config?.logo) document.getElementById('logo-place').innerHTML = `<img src="${data.config.logo}">`;
+            
+            const audioPlayer = document.getElementById('bg-music');
+            if(data.config?.bgAudio && audioPlayer.src !== data.config.bgAudio) {
+                audioPlayer.src = data.config.bgAudio;
+                audioPlayer.play().catch(() => console.log("Esperando interacción"));
+            } else if (!data.config?.bgAudio) {
+                audioPlayer.pause();
+                audioPlayer.src = "";
+            }
+            
+            renderFeed();
+        });
+
+        function upFile(input, type) {
+            let file = input.files[0];
+            if(!file) return;
+            let r = new FileReader();
+            r.onload = (e) => {
+                if(type==='logo') { db.ref('gael_cloud/config/logo').set(e.target.result); }
+                else if(type==='audio') { 
+                    alert("Subiendo audio...");
+                    db.ref('gael_cloud/config/bgAudio').set(e.target.result).then(() => alert("Música actualizada")); 
+                }
+                else { tempTh = e.target.result; document.getElementById('btn-foto').style.background = "var(--neon)"; }
+            };
+            r.readAsDataURL(file);
+        }
+
+        function deleteAudio() {
+            if(confirm("¿Quitar música?")) db.ref('gael_cloud/config/bgAudio').remove();
+        }
+
+        function save() {
+            db.ref('gael_cloud/items').push({
+                name: document.getElementById('a-name').value,
+                path: document.getElementById('a-path').value,
+                real: document.getElementById('a-real').value,
+                link: document.getElementById('a-link').value,
+                type: document.getElementById('a-type').value,
+                thumb: tempTh
+            }).then(() => location.reload());
+        }
+
+        function loadAdminList() {
+            db.ref('gael_cloud/items').on('value', s => {
+                const container = document.getElementById('admin-items-list');
+                container.innerHTML = '';
+                const data = s.val();
+                if(data) Object.keys(data).forEach(key => {
+                    container.innerHTML += `<div class="admin-item"><span>${data[key].name}</span><button class="btn-del" onclick="deleteItem('${key}')">BORRAR</button></div>`;
+                });
+            });
+        }
+
+        function deleteItem(key) { if(confirm("¿Borrar?")) db.ref('gael_cloud/items/' + key).remove(); }
+
+        function openAct(key) {
+            db.ref('gael_cloud/items/'+key).once('value', s => {
+                const i = s.val();
+                document.getElementById('act-content').innerHTML = `
+                    <h2 style="font-family:'Press Start 2P'; color:var(--neon); font-size:10px;">${i.name}</h2>
+                    <img src="${i.thumb}" class="act-img">
+                    <button class="btn-go" onclick="window.open('${i.link}', '_blank')">DESCARGAR</button>
+                `;
+                document.getElementById('activation-screen').style.display = 'flex';
+            });
+        }
+
+        function closeAct() { document.getElementById('activation-screen').style.display = 'none'; }
+    </script>
+</body>
+</html>
